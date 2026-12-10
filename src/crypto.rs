@@ -29,7 +29,7 @@ pub struct Crypto {
 }
 
 impl Crypto {
-    pub fn new(algorithms: Arc<Algorithms>) -> Self {
+    pub const fn new(algorithms: Arc<Algorithms>) -> Self {
         Self {
             encrypter: None,
             decrypter: None,
@@ -43,12 +43,12 @@ impl Crypto {
     }
 
     /// Panics if key exchange hasn't been done yet
-    pub fn encrypter(&self) -> &RwLock<Crypter> {
+    pub const fn encrypter(&self) -> &RwLock<Crypter> {
         self.encrypter.as_ref().expect("Encrypter not initialized")
     }
 
     /// Panics if key exchange hasn't been done yet
-    pub fn decrypter(&self) -> &RwLock<Crypter> {
+    pub const fn decrypter(&self) -> &RwLock<Crypter> {
         self.decrypter.as_ref().expect("Decrypter not initialized")
     }
 

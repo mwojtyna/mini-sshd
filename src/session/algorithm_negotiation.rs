@@ -86,7 +86,7 @@ impl<D> Algorithm<D> {
 
 impl<D> Debug for Algorithm<D> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_fmt(format_args!("\"{}\"", &self.name))
+        f.write_fmt(format_args!("\"{}\"", self.name))
     }
 }
 

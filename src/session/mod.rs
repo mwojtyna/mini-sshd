@@ -141,7 +141,7 @@ impl Session {
         Ok(())
     }
 
-    pub fn close(&mut self) {
+    pub const fn close(&mut self) {
         self.is_closed = true;
     }
 
@@ -168,14 +168,14 @@ impl Session {
     }
 
     /// Panics if algorithms have not been negotiated yet
-    pub fn crypto(&self) -> &Arc<RwLock<Crypto>> {
+    pub const fn crypto(&self) -> &Arc<RwLock<Crypto>> {
         self.crypto
             .as_ref()
             .expect("Crypto not initialized yet, algorithms have not been negotiated")
     }
 
     /// Panics if algorithms have not been negotiated yet
-    pub fn crypto_mut(&mut self) -> &mut Arc<RwLock<Crypto>> {
+    pub const fn crypto_mut(&mut self) -> &mut Arc<RwLock<Crypto>> {
         self.crypto
             .as_mut()
             .expect("Crypto not initialized yet, algorithms have not been negotiated")
@@ -186,12 +186,12 @@ impl Session {
     }
 
     /// Panics if user_name not set yet
-    pub fn user_name(&self) -> &Arc<String> {
+    pub const fn user_name(&self) -> &Arc<String> {
         self.user_name.as_ref().expect("User name not set yet")
     }
 
     /// Panics if secrets not computed yet
-    pub fn secrets(&self) -> &Arc<Secrets> {
+    pub const fn secrets(&self) -> &Arc<Secrets> {
         self.secrets.as_ref().expect("Secrets not computed yet")
     }
 

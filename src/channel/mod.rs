@@ -159,11 +159,11 @@ impl Channel {
     }
 
     /// Panics if pty_fds isn't initialized
-    pub fn pty(&self) -> &Pty {
+    pub const fn pty(&self) -> &Pty {
         self.pty.as_ref().expect("Pty not initialized yet")
     }
 
-    pub fn pty_mut(&mut self) -> &mut Pty {
+    pub const fn pty_mut(&mut self) -> &mut Pty {
         self.pty.as_mut().expect("Pty not initialized yet")
     }
 
