@@ -101,7 +101,12 @@ impl Channel {
             .context(format!("User with name {:?} not found", user_name))?;
         trace!("user = {:?}", user);
 
-        let slave = &self.pty().pair.slave;
+        let slave = self
+            .pty()
+            .pair
+            .slave
+            .as_ref()
+            .context("PTY slave is already closed")?;
         let slave_raw_fd = slave.as_raw_fd();
 
         // Login shell must have '-' prepended to shell executable
@@ -138,6 +143,10 @@ impl Channel {
         };
         debug!("Opened shell {:?} with pid {:?}", user.shell, child.id());
 
+        // The server must not keep a slave descriptor open: closing the child's
+        // final slave descriptor is what lets reads from the master finish.
+        self.pty_mut().pair.slave.take();
+
         Ok(child)
     }
 
@@ -169,11 +178,21 @@ impl Channel {
         Ok(())
     }
 
-    pub fn read_terminal(&self, reader: &mut BufReader<File>) -> Result<Vec<u8>> {
+    /// Reads terminal output, returning `None` when the PTY has closed.
+    pub fn read_terminal(&self, reader: &mut BufReader<File>) -> Result<Option<Vec<u8>>> {
         let mut buf = vec![0; self.max_packet_size as usize - 512]; // 0.5KB less than max packet size to account for packet length, padding, etc.
-        let amount = reader.read(&mut buf)?;
+        let amount = match reader.read(&mut buf) {
+            Ok(amount) => amount,
+            // Linux PTY masters report EIO after the last slave descriptor closes.
+            Err(error) if error.raw_os_error() == Some(nix::libc::EIO) => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
 
-        Ok(buf[..amount].to_vec())
+        if amount == 0 {
+            return Ok(None);
+        }
+
+        Ok(Some(buf[..amount].to_vec()))
     }
 
     pub fn write_terminal(&mut self, data: &[u8]) -> Result<()> {

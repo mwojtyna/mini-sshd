@@ -1,10 +1,4 @@
-use std::{
-    io::BufReader,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc,
-    },
-};
+use std::io::BufReader;
 
 use crate::{
     channel::{Channel, ChannelOpenFailureReason, ChannelRequestType, SESSION_REQUEST},
@@ -103,28 +97,21 @@ impl Session {
                 ChannelRequestType::SHELL => {
                     let user_name = self.user_name();
 
-                    let mut channel = channel.try_clone().context("Failed to clone channel")?;
                     let mut shell_process = channel.shell(user_name)?;
+                    // The blocking reader must own its channel clone for the
+                    // lifetime of the task.
+                    let channel = channel.try_clone().context("Failed to clone channel")?;
 
                     let mut session = self.try_clone().context("Failed to clone session")?;
                     let mut reader = BufReader::new(channel.pty().pair.master.try_clone()?);
-
-                    const ORDERING: Ordering = Ordering::Relaxed;
-                    let stop = Arc::new(AtomicBool::new(false));
-
-                    let stop_clone = stop.clone();
-                    let mut channel_clone = channel.try_clone()?;
-                    tokio::task::spawn_blocking::<_, Result<()>>(move || {
-                        shell_process.wait()?;
-                        stop_clone.store(true, ORDERING);
-                        // Send an unused ASCII code to avoid displaying additional characters in the terminal,
-                        // continue the terminal read loop, check stop flag and stop the pty thread
-                        channel_clone.write_terminal(&[129])?;
-                        Ok(())
+                    tokio::task::spawn_blocking(move || {
+                        if let Err(error) = shell_process.wait() {
+                            log::error!("Failed waiting for shell process: {}", error);
+                        }
                     });
 
                     tokio::task::spawn_blocking::<_, Result<()>>(move || loop {
-                        if stop.load(ORDERING) {
+                        let Some(data) = channel.read_terminal(&mut reader)? else {
                             let packet =
                                 PacketBuilder::new(MessageType::SSH_MSG_CHANNEL_CLOSE, &session)
                                     .write_u32(recipient_chan_num)
@@ -132,9 +119,8 @@ impl Session {
                             session.send_packet(&packet)?;
 
                             break Ok(());
-                        }
+                        };
 
-                        let data = channel.read_terminal(&mut reader)?;
                         let packet =
                             PacketBuilder::new(MessageType::SSH_MSG_CHANNEL_DATA, &session)
                                 .write_u32(recipient_chan_num)

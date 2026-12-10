@@ -53,7 +53,7 @@ pub struct Pty {
 
 pub struct PtyPair {
     pub master: File,
-    pub slave: File,
+    pub slave: Option<File>,
 }
 
 impl Pty {
@@ -67,10 +67,12 @@ impl Pty {
     pub fn try_clone(&self) -> Result<Self> {
         let pty_fds = PtyPair {
             master: self.pair.master.try_clone()?,
-            slave: self.pair.slave.try_clone()?,
+            slave: self.pair.slave.as_ref().map(File::try_clone).transpose()?,
         };
         cloexec(&pty_fds.master)?;
-        cloexec(&pty_fds.slave)?;
+        if let Some(slave) = &pty_fds.slave {
+            cloexec(slave)?;
+        }
 
         Ok(Self {
             pair: pty_fds,
@@ -83,7 +85,7 @@ impl From<OpenptyResult> for PtyPair {
     fn from(value: OpenptyResult) -> Self {
         Self {
             master: File::from(value.master),
-            slave: File::from(value.slave),
+            slave: Some(File::from(value.slave)),
         }
     }
 }
