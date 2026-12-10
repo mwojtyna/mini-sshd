@@ -5,7 +5,7 @@ use std::{
         fd::{AsFd, AsRawFd},
         unix::process::CommandExt,
     },
-    process::{Child, Command},
+    process::Command,
 };
 
 use anyhow::{bail, Context, Result};
@@ -96,7 +96,7 @@ impl Channel {
     }
 
     // RFC 4254 § 6.5
-    pub fn shell(&mut self, user_name: &str) -> Result<Child> {
+    pub fn shell(&mut self, user_name: &str) -> Result<()> {
         let user = User::from_name(user_name)?
             .context(format!("User with name {:?} not found", user_name))?;
         trace!("user = {:?}", user);
@@ -147,7 +147,7 @@ impl Channel {
         // final slave descriptor is what lets reads from the master finish.
         self.pty_mut().pair.slave.take();
 
-        Ok(child)
+        Ok(())
     }
 
     // RFC 4254 § 6.7

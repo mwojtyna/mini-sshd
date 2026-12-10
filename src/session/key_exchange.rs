@@ -24,7 +24,7 @@ impl Session {
 
         let server_host_key_algorithm = &self.algorithms().server_host_key_algorithm;
 
-        let host_key = &self
+        let host_key = self
             .server_config
             .host_keys
             .get(server_host_key_algorithm.name.as_str())

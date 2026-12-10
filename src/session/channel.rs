@@ -96,19 +96,14 @@ impl Session {
                 }
                 ChannelRequestType::SHELL => {
                     let user_name = self.user_name();
+                    channel.shell(user_name)?;
 
-                    let mut shell_process = channel.shell(user_name)?;
                     // The blocking reader must own its channel clone for the
                     // lifetime of the task.
                     let channel = channel.try_clone().context("Failed to clone channel")?;
 
                     let mut session = self.try_clone().context("Failed to clone session")?;
                     let mut reader = BufReader::new(channel.pty().pair.master.try_clone()?);
-                    tokio::task::spawn_blocking(move || {
-                        if let Err(error) = shell_process.wait() {
-                            log::error!("Failed waiting for shell process: {}", error);
-                        }
-                    });
 
                     tokio::task::spawn_blocking::<_, Result<()>>(move || loop {
                         let Some(data) = channel.read_terminal(&mut reader)? else {
